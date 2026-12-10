@@ -4,6 +4,8 @@ exec := import("@platforma-sdk/workflow-tengo:exec")
 assets:= import("@platforma-sdk/workflow-tengo:assets")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
+f := exec.formula
+
 self.validateInputs({
 	"__options__,closed": "",
 	countsParquet: "any",
@@ -39,10 +41,15 @@ self.body(func(args) {
 	for numerator in numerators {
 		testWilcoxon := exec.builder().
 			software(assets.importSoftware("@platforma-open/milaboratories.sc-differential-expression.software:run-deWilcoxon")).
-			mem("32GiB").
-			cpu(4).
+			resources({
+				onCPU: {
+					cpu: 4,
+					// 2x measured need
+					ram: f.size("counts").times(125).plus(f.gib(1)).atLeast(f.gib(4)).staticFallback(f.gib(32))
+				}
+			}).
 			addFile("metadata.csv", csvCovariates).
-			addFile("counts.parquet", countsParquet).
+			addFile("counts.parquet", countsParquet, { tag: "counts" }).
 			arg("--expr").arg("counts.parquet").
 			arg("--meta").arg("metadata.csv").
 			arg("--group1").arg(string(numerator)).
