@@ -1,6 +1,8 @@
 // run Wilcoxon test
 self := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 assets:= import("@platforma-sdk/workflow-tengo:assets")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
@@ -39,7 +41,7 @@ self.body(func(args) {
 	dfsDeErrors := []
 
 	for numerator in numerators {
-		testWilcoxon := exec.builder().
+		builder := exec.builder().
 			software(assets.importSoftware("@platforma-open/milaboratories.sc-differential-expression.software:run-deWilcoxon")).
 			resources({
 				onCPU: {
@@ -64,9 +66,11 @@ self.body(func(args) {
 			saveFile("de_errors.parquet").
 			printErrStreamToStdout().
 			saveStdoutContent().
-			cache(24 * 60 * 60 * 1000).
-			oomRetry().
-			run()
+			cache(24 * 60 * 60 * 1000)
+		if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
+			builder.oomRetry()
+		}
+		testWilcoxon := builder.run()
 		// The software writes every table with fixed column types, empty ones
 		// included, so the frames concatenate without a schema here.
 		dfsTopTable += [wf.frame(testWilcoxon.getFile("topTable.parquet"), {xsvType: "parquet"})]

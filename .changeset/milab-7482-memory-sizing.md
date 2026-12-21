@@ -7,5 +7,5 @@
 ---
 
 - Memory for the Wilcoxon test follows the size of the counts data: small datasets no longer reserve 32 GiB per comparison and start sooner, and large ones get the memory they need
-- A step that runs out of memory now retries up to twice, each time with double the memory
+- On supported queues, the Wilcoxon test retries up to twice after running out of memory, doubling the request each time
 - Small bug fixes and improvements
