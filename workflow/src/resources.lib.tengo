@@ -2,6 +2,7 @@ exec := import("@platforma-sdk/workflow-tengo:exec")
 
 // Keep the previous minimum because compression varies between counts files.
 f := exec.formula
+// Backends without resource formulas use the previous 32 GiB request.
 ram := f.size("counts").times(125).plus(f.gib(1)).atLeast(f.gib(32)).staticFallback(f.gib(32))
 
 builder := func(canRetry) {
