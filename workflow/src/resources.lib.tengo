@@ -1,18 +1,21 @@
-exec := import("@platforma-sdk/workflow-tengo:exec")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
 
 // Keep the previous minimum because compression varies between counts files.
-f := exec.formula
 // Backends without resource formulas use the previous 32 GiB request.
 ram := f.size("counts").times(125).plus(f.gib(1)).atLeast(f.gib(32)).staticFallback(f.gib(32))
 
-builder := func(canRetry) {
-	cmd := exec.builder().resources({ onCPU: { cpu: 4, ram: ram } })
+configure := func(cmd, metadata, counts, supportsRetry) {
+	queue := execConstants.HEAVY_QUEUE
+	cmd.resources({ queue: queue, onCPU: { cpu: 4, ram: ram } })
+	cmd.addFile("metadata.csv", metadata)
+	cmd.addFile("counts.parquet", counts, { tag: "counts" })
 	// Without OOM reporting, oomRetry() starts with the largest retry
 	// allocation. Keep the original request on unsupported queues.
-	if canRetry {
+	if supportsRetry(queue) {
 		cmd.oomRetry()
 	}
 	return cmd
 }
 
-export { builder: builder, ram: ram }
+export { configure: configure }

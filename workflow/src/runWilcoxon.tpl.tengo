@@ -2,7 +2,7 @@
 self := import("@platforma-sdk/workflow-tengo:tpl")
 resources := import(":resources")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
-execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
+exec := import("@platforma-sdk/workflow-tengo:exec")
 assets:= import("@platforma-sdk/workflow-tengo:assets")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
@@ -38,12 +38,9 @@ self.body(func(args) {
 	dfsTopTableFiltered := []
 	dfsDeErrors := []
 
-	canRetry := execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE)
 	for numerator in numerators {
-		testWilcoxon := resources.builder(canRetry).
+		testWilcoxon := resources.configure(exec.builder(), csvCovariates, countsParquet, execLimits.oomFallbacksSupported).
 			software(assets.importSoftware("@platforma-open/milaboratories.sc-differential-expression.software:run-deWilcoxon")).
-			addFile("metadata.csv", csvCovariates).
-			addFile("counts.parquet", countsParquet, { tag: "counts" }).
 			arg("--expr").arg("counts.parquet").
 			arg("--meta").arg("metadata.csv").
 			arg("--group1").arg(string(numerator)).

@@ -1,22 +1,53 @@
 test := import("@platforma-sdk/workflow-tengo:test")
 resources := import(":resources")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
 units := import("@platforma-sdk/workflow-tengo:units")
 
-TestWilcoxonMemory := func() {
-	ast := f.resolveAst(resources.ram, { counts: ["counts.parquet"] }, ["counts.parquet", "metadata.csv"])
-	evaluate := func(bytes) {
-		return f.evaluateResource(ast, { size: func(files) {
-			test.isEqual(["counts.parquet"], files)
-			return bytes
-		} }, "ram")
+TestWilcoxonResources := func() {
+	// Capture the actual request and file tags without rendering a backend job.
+	for enabled in [false, true] {
+		cmd := exec.builder()
+		request := undefined
+		tags := {}
+		files := {}
+		probe := {
+			resources: func(spec) { request = spec; cmd.resources(spec) },
+			addFile: func(name, file, ...opts) {
+				files[name] = file
+				if len(opts) > 0 { tags[opts[0].tag] = [name] }
+			},
+			oomRetry: cmd.oomRetry
+		}
+		resources.configure(probe, "metadata", "counts", func(queue) {
+			test.isEqual("heavy", queue)
+			return enabled
+		})
+		test.isEqual("heavy", request.queue)
+		test.isEqual(4, request.onCPU.cpu)
+		test.isEqual({ "counts.parquet": "counts", "metadata.csv": "metadata" }, files)
+		test.isEqual({ counts: ["counts.parquet"] }, tags)
+		ast := f.resolveAst(request.onCPU.ram, tags, ["counts.parquet", "metadata.csv"])
+		evaluate := func(bytes) {
+			return f.evaluateResource(ast, { size: func(names) {
+				test.isEqual(["counts.parquet"], names)
+				return bytes
+			} }, "ram")
+		}
+		for i, factor in (enabled ? [1, 2, 4] : [1]) {
+			if i > 0 {
+				previousRam := fallback.ramBytes(cmd._ramRequest())
+				entry := cmd._fallbackEntries().OOM[0]
+				test.isEqual("oomRetry" + string(i), entry.name)
+				cmd = entry.builder
+				// Unit tests expose the static request only. Scale the formula with the SDK.
+				ast = fallback.scaled(ast, fallback.ramBytes(cmd._ramRequest()) / previousRam)
+			}
+			test.isEqual(32 * factor * units.GiB, fallback.ramBytes(cmd._ramRequest()))
+			test.isEqual(32 * factor * units.GiB, evaluate(1))
+			test.isEqual(126 * factor * units.GiB, evaluate(units.GiB))
+		}
+		test.isTrue(is_undefined(cmd._fallbackEntries()), "no additional retries")
 	}
-	test.isEqual(32 * units.GiB, evaluate(1))
-	test.isEqual(126 * units.GiB, evaluate(units.GiB))
-	test.isEqual(32 * units.GiB, f.fallbackOf(resources.ram))
-}
-
-TestWilcoxonRetry := func() {
-	test.isTrue(is_undefined(resources.builder(false)._fallbackEntries()), "keep the initial request")
-	test.isEqual("oomRetry1", resources.builder(true)._fallbackEntries().OOM[0].name)
 }
