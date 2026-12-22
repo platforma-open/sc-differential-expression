@@ -1,0 +1,22 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+resources := import(":resources")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+TestWilcoxonMemory := func() {
+	ast := f.resolveAst(resources.ram, { counts: ["counts.parquet"] }, ["counts.parquet", "metadata.csv"])
+	evaluate := func(bytes) {
+		return f.evaluateResource(ast, { size: func(files) {
+			test.isEqual(["counts.parquet"], files)
+			return bytes
+		} }, "ram")
+	}
+	test.isEqual(32 * units.GiB, evaluate(1))
+	test.isEqual(126 * units.GiB, evaluate(units.GiB))
+	test.isEqual(32 * units.GiB, f.fallbackOf(resources.ram))
+}
+
+TestWilcoxonRetry := func() {
+	test.isTrue(is_undefined(resources.builder(false)._fallbackEntries()), "keep the initial request")
+	test.isEqual("oomRetry1", resources.builder(true)._fallbackEntries().OOM[0].name)
+}

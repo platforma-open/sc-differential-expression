@@ -6,6 +6,6 @@
 "@platforma-open/milaboratories.sc-differential-expression.kind": patch
 ---
 
-- Memory for the Wilcoxon test follows the size of the counts data: small datasets no longer reserve 32 GiB per comparison and start sooner, and large ones get the memory they need
+- Wilcoxon comparisons keep the 32 GiB minimum and request more memory as the counts file grows.
 - On supported queues, the Wilcoxon test retries up to twice after running out of memory, doubling the request each time
 - Small bug fixes and improvements

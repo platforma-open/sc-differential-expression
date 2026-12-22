@@ -1,0 +1,17 @@
+exec := import("@platforma-sdk/workflow-tengo:exec")
+
+// Keep the previous minimum because compression varies between counts files.
+f := exec.formula
+ram := f.size("counts").times(125).plus(f.gib(1)).atLeast(f.gib(32)).staticFallback(f.gib(32))
+
+builder := func(canRetry) {
+	cmd := exec.builder().resources({ onCPU: { cpu: 4, ram: ram } })
+	// Without OOM reporting, oomRetry() starts with the largest retry
+	// allocation. Keep the original request on unsupported queues.
+	if canRetry {
+		cmd.oomRetry()
+	}
+	return cmd
+}
+
+export { builder: builder, ram: ram }
