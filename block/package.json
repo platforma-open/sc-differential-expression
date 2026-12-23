@@ -52,7 +52,7 @@
       "support": "mailto:support@milaboratories.com",
       "description": "Identifies differentially expressed genes between cell groups using Wilcoxon rank-sum test.",
       "longDescription": "file:../docs/description.md",
-      "changelog": "file:../CHANGELOG.md",
+      "changelog": "file:CHANGELOG.md",
       "tags": [
         "RNA-seq",
         "downstream",

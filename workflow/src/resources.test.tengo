@@ -1,0 +1,47 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+resources := import(":resources")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+TestWilcoxonResources := func() {
+	// Capture the actual request and file tags without rendering a backend job.
+	for enabled in [false, true] {
+		cmd := exec.builder()
+		request := undefined
+		tags := {}
+		files := {}
+		probe := {
+			resources: func(spec) { request = spec; cmd.resources(spec) },
+			addFile: func(name, file, ...opts) {
+				files[name] = file
+				if len(opts) > 0 { tags[opts[0].tag] = [name] }
+			},
+			oomRetry: cmd.oomRetry
+		}
+		resources.configure(probe, "metadata", "counts", func(queue) {
+			test.isEqual("heavy", queue)
+			return enabled
+		})
+		test.isEqual("heavy", request.queue)
+		test.isEqual(4, request.onCPU.cpu)
+		test.isEqual({ "counts.parquet": "counts", "metadata.csv": "metadata" }, files)
+		test.isEqual({ counts: ["counts.parquet"] }, tags)
+		ast := f.resolveAst(request.onCPU.ram, tags, ["counts.parquet", "metadata.csv"])
+		evaluate := func(bytes) {
+			return f.evaluateResource(ast, { size: func(names) {
+				test.isEqual(["counts.parquet"], names)
+				return bytes
+			} }, "ram")
+		}
+		test.isEqual(32 * units.GiB, evaluate(1))
+		test.isEqual(126 * units.GiB, evaluate(units.GiB))
+		// The live plan test evaluates each retry's formula and CPU request.
+		for i, gib in (enabled ? [32, 64, 128] : [32]) {
+			if i > 0 { cmd = cmd._fallbackEntries().OOM[0].builder }
+			test.isEqual(gib * units.GiB, fallback.ramBytes(cmd._ramRequest()))
+		}
+		test.isTrue(is_undefined(cmd._fallbackEntries()), "no additional retries")
+	}
+}
