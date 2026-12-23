@@ -5,7 +5,7 @@
     "index.js"
   ],
   "scripts": {
-    "test:workflow": "pnpm --dir workflow exec pl-tengo test",
+    "test:workflow": "pnpm --dir workflow exec pl-tengo test && pnpm --dir test run test",
     "test": "cross-env PL_BUILD_CHANNEL=dev PL_BUILD_VARIANT=binary PL_BUILD_LOCATION=local turbo run test --concurrency 1",
     "mark-stable": "turbo run mark-stable",
     "watch": "turbo watch build",
