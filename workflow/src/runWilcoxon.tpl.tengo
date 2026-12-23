@@ -4,6 +4,7 @@ resources := import(":resources")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 assets:= import("@platforma-sdk/workflow-tengo:assets")
+units := import("@platforma-sdk/workflow-tengo:units")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
 self.validateInputs({
@@ -33,7 +34,7 @@ self.body(func(args) {
 	pAdjThreshold := args.params.pAdjThreshold
 	log2FCThreshold := args.params.log2FCThreshold
 
-	wf := pt.workflow().cpu(1).mem("2GiB")
+	wf := pt.workflow().cpu(1).memFloor(2 * units.GiB).memIntercept(2 * units.GiB).memSlope(0)
 	dfsTopTable := []
 	dfsTopTableFiltered := []
 	dfsDeErrors := []
