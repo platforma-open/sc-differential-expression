@@ -1,0 +1,20 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+units := import("@platforma-sdk/workflow-tengo:units")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+sizing := import("@platforma-sdk/workflow-tengo:pt.sizing")
+conversion := import(":conversion")
+
+TestConversionRam := func() {
+	for opts in [conversion.options(1, 16), conversion.options(4, 32)] {
+		test.isTrue(is_undefined(opts.mem))
+		for retry in [true, false] {
+			ram := sizing.ramFormula({
+				floor: opts.memFloor, slope: opts.memSlope, intercept: opts.memIntercept, canRetry: retry
+			})
+			ast := f.resolveAst(ram, {}, ["input"])
+			expected := (opts.cpu == 4 ? 32 : 16) * units.GiB
+			test.isEqual(expected, f.fallbackOf(ram))
+			test.isEqual(expected, f.evaluateResource(ast, { size: func(files) { return 100 * units.GiB } }, "ram"))
+		}
+	}
+}

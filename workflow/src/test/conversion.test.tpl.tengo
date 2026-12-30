@@ -1,0 +1,15 @@
+self := import("@platforma-sdk/workflow-tengo:tpl")
+file := import("@platforma-sdk/workflow-tengo:file")
+xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
+conversion := import(":conversion")
+
+self.defineOutputs("csv", "oldCsv", "parquet", "oldParquet")
+self.body(func(inputs) {
+	cols := [{ spec: inputs.specs.a, data: inputs.a }, { spec: inputs.specs.b, data: inputs.b }]
+	return {
+		csv: file.exportFile(conversion.exportFrame(cols, "csv", conversion.options(1, 16))),
+		oldCsv: file.exportFile(xsv.exportFrame(cols, "csv", {}, { cpu: 1, mem: "16GiB" })),
+		parquet: file.exportFile(conversion.exportFrame([cols[0]], "parquet", conversion.options(4, 32))),
+		oldParquet: file.exportFile(xsv.exportFrame([cols[0]], "parquet", {}, { cpu: 4, mem: "32GiB" }))
+	}
+})

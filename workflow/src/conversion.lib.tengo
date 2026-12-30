@@ -1,0 +1,38 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+units := import("@platforma-sdk/workflow-tengo:units")
+exportUtil := import("@platforma-sdk/workflow-tengo:pframes.export-util")
+ll := import("@platforma-sdk/workflow-tengo:ll")
+
+// A constant formula preserves the initial grant and lets PTabler retry after OOM.
+// An explicit mem request disables retries.
+options := func(cpu, gib) {
+	ram := gib * units.GiB
+	return { cpu: cpu, memIntercept: ram, memFloor: ram, memSlope: 0 }
+}
+
+// Match xsv.exportFrame's full join and labeled headers. Its mem option
+// cannot forward the formula to PTabler.
+exportFrame := func(columns, format, opts) {
+	entries := []
+	raw := []
+	for i, col in columns {
+		entries = append(entries, pt.p.column(string(i), col))
+		raw = append(raw, { frameKey: string(i), spec: col.spec })
+	}
+	label := func(spec) {
+		name := spec.annotations["pl7.app/label"]
+		ll.assert(is_string(name) && name != "", "Missing export label: %v", spec)
+		return name
+	}
+	selectors := exportUtil.buildExportSelectors(raw, {
+		axisLabel: label,
+		columnLabel: func(c) { return label(c.spec) }
+	})
+	wf := pt.workflow().cpu(opts.cpu).memFloor(opts.memFloor).memIntercept(opts.memIntercept).memSlope(opts.memSlope)
+	file := "result." + format
+	wf.frame(pt.p.full(entries...)).select(pt.sc.numeric(), pt.sc.string()).
+		select(selectors.columnSelectors...).save(file)
+	return wf.run().getFile(file)
+}
+
+export { options: options, exportFrame: exportFrame }

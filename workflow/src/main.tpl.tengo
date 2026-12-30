@@ -1,3 +1,4 @@
+conversion := import(":conversion")
 wf := import("@platforma-sdk/workflow-tengo:workflow")
 assets:= import("@platforma-sdk/workflow-tengo:assets")
 render := import("@platforma-sdk/workflow-tengo:render")
@@ -46,22 +47,20 @@ wf.body(func(args) {
 	// Default conversion memory and CPU for the covariates export and the result
 	// imports: those carry one row per cell or per gene, orders of magnitude
 	// smaller than the counts matrix.
-	defaultConvMem := "16GiB"
-	defaultConvCpu := 1
+	conv := conversion.options(1, 16)
 
 	// The counts export is the heaviest conversion in the block: the long-format
 	// counts p-column holds one row per non-zero (cell, gene) pair, which reaches
 	// hundreds of millions of rows on real datasets. Parquet keeps it columnar,
 	// instead of paying CSV text encoding for three high-cardinality string columns.
-	countsConvMem := "32GiB" // @TODO: set based on the size of the input
-	countsConvCpu := 4       // @TODO: set based on the size of the input
+	countsConv := conversion.options(4, 32)
 
 	// Sorted keys, so the covariates frame is the same for the same choice and
 	// the export is not recomputed.
 	covariates := maps.getValues(args.metaRefs)
 
-	csvCovariates := xsv.exportFrame(covariates, "csv", { mem: defaultConvMem, cpu: defaultConvCpu })
-	countsParquet := xsv.exportFrame([rawCounts], "parquet", { mem: countsConvMem, cpu: countsConvCpu })
+	csvCovariates := conversion.exportFrame(covariates, "csv", conv)
+	countsParquet := conversion.exportFrame([rawCounts], "parquet", countsConv)
 
 	runWilcoxonRender := render.create(runWilcoxonTpl, {
 		countsParquet: countsParquet,
@@ -77,14 +76,14 @@ wf.body(func(args) {
 
 	// Import the result tables as pFrames
 	topTableImportParams := pfTopTableConv.getColumns(blockId, species, log2FCThreshold, pAdjThreshold)
-	topTablePf := xsv.importFile(runWilcoxonRender.output("topTableParquet"), "parquet", topTableImportParams, { mem: defaultConvMem, cpu: defaultConvCpu })
-	topTableFilteredPf := xsv.importFile(runWilcoxonRender.output("topTableFilteredParquet"), "parquet", topTableImportParams, { mem: defaultConvMem, cpu: defaultConvCpu })
+	topTablePf := xsv.importFile(runWilcoxonRender.output("topTableParquet"), "parquet", topTableImportParams, conv)
+	topTableFilteredPf := xsv.importFile(runWilcoxonRender.output("topTableFilteredParquet"), "parquet", topTableImportParams, conv)
 	
 	deErrorsImportParams := pfDeErrorsConv.getColumns()
-	deErrorsPf := xsv.importFile(runWilcoxonRender.output("deErrorsParquet"), "parquet", deErrorsImportParams, { mem: defaultConvMem, cpu: defaultConvCpu })
+	deErrorsPf := xsv.importFile(runWilcoxonRender.output("deErrorsParquet"), "parquet", deErrorsImportParams, conv)
 
 	DEGImportParams := pfDEGConv.getColumns(blockId, species)
-	DEGPf := xsv.importFile(runWilcoxonRender.output("topTableFilteredParquet"), "parquet", DEGImportParams, { mem: defaultConvMem, cpu: defaultConvCpu })
+	DEGPf := xsv.importFile(runWilcoxonRender.output("topTableFilteredParquet"), "parquet", DEGImportParams, conv)
 
 	// Create trace
 	pAdjStr := string(pAdjThreshold)
