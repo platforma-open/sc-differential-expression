@@ -1,5 +1,13 @@
 # @platforma-open/milaboratories.sc-differential-expression.workflow
 
+## 1.8.2
+
+### Patch Changes
+
+- b5323bb: - Wilcoxon comparisons keep the 32 GiB minimum and request more memory as the counts file grows.
+  - On supported queues, the Wilcoxon test retries up to twice after running out of memory, doubling the request each time
+  - Small bug fixes and improvements
+
 ## 1.8.1
 
 ### Patch Changes
